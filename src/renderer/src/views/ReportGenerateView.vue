@@ -14,8 +14,8 @@ import { countWeeklyReportFiles as countResultFiles } from '@shared/weeklyReport
 import { getReportRangePayloadFromForm, resolveReportTimeRange } from '@/composables/assistant/reportState';
 import { copyText } from '@/utils/clipboard';
 import { allocateProjectWorkHours, normalizeProjectWorkHours, normalizeWorkHours } from '@/composables/assistant/normalizers';
-import { DEFAULT_CUSTOM_REPORT_PROMPT } from '@shared/reportPrompt';
-import type { DailyReportRecord, RepoInfo, ReportPromptStyle } from '@shared/types';
+import { useReportPrompts } from '@/composables/useReportPrompts';
+import type { DailyReportRecord, RepoInfo } from '@shared/types';
 import {
   getRepoDisplayName,
   getRepoPathKey,
@@ -81,22 +81,8 @@ const {
 } = assistant;
 
 const dateShortcut = ref<DateShortcut>('today');
-const reportPromptStyle = ref<ReportPromptStyle>('standard');
-const customReportPrompt = ref(DEFAULT_CUSTOM_REPORT_PROMPT);
-try {
-  const saved = JSON.parse(window.localStorage.getItem('gitinsight:daily-report-prompt') || '{}');
-  if (['concise', 'standard', 'detailed', 'custom'].includes(saved.style)) reportPromptStyle.value = saved.style;
-  if (typeof saved.prompt === 'string') customReportPrompt.value = saved.prompt;
-} catch {
-  // Unavailable or invalid local preferences leave the standard defaults in place.
-}
-watch([reportPromptStyle, customReportPrompt], ([style, prompt]) => {
-  try {
-    window.localStorage.setItem('gitinsight:daily-report-prompt', JSON.stringify({ style, prompt }));
-  } catch {
-    ElMessage.warning('提示词未能保存到本机，请检查本地存储空间');
-  }
-});
+const { templates, selectedTemplate, reportPromptStyle, selectTemplate } = useReportPrompts();
+const customReportPrompt = computed(() => selectedTemplate.value.prompt);
 const workHourPresets = [1, 2, 4, 6, 7, 7.5, 8, 10];
 
 function displayRepoName(repo: RepoInfo) {
@@ -1077,7 +1063,8 @@ onBeforeUnmount(() => {
           :repo-display-names="config.repoDisplayNames"
           :ai-profile-options="aiProfileOptions"
           :prompt-style="reportPromptStyle"
-          :custom-prompt="customReportPrompt"
+          :templates="templates"
+          :selected-template-id="selectedTemplate.id"
           :generating="loading"
           :date-shortcut="dateShortcut"
           :is-repo-selected="isRepoSelected"
@@ -1085,7 +1072,8 @@ onBeforeUnmount(() => {
           @choose-workspace="chooseWorkspace"
           @select-ai-profile="selectAiProfile"
           @select-prompt-style="reportPromptStyle = $event"
-          @update:custom-prompt="customReportPrompt = $event"
+          @select-template="selectTemplate"
+          @manage-templates="emit('navigate', 'prompts')"
           @report-date-change="handleReportDateChange"
           @start-date-time-change="handleStartDateTimeChange"
           @end-date-time-change="handleEndDateTimeChange"

@@ -1,4 +1,5 @@
 import { basename } from 'node:path';
+import { getRepoDisplayName } from '../../src/shared/repositoryName.js';
 import type { CommitEntry, GenerateReportParams, ReportResult, ReportTimeRange, StructuredReportMetadata } from '../../src/shared/types.js';
 import { callAiReport, callAiStructuredExtract, resolveAiConfig } from './aiClient.js';
 import { loadConfig } from './config.js';
@@ -259,6 +260,10 @@ export async function generateReport(params: GenerateReportParams, signal?: Abor
   const generatedAt = new Date().toISOString();
   const timeRange = normalizeReportTimeRange(params);
   const repos = params.repoPaths.map((repoPath) => ({ name: basename(repoPath), path: repoPath }));
+  const sourceNames = repos.map(repo => {
+    const label = getRepoDisplayName(repo, config.repoDisplayNames);
+    return label === repo.name ? label : `${label}（${repo.name}）`;
+  });
   const collectedRepoData = await Promise.all(params.repoPaths.map((repoPath) => (
     collectGitData(repoPath, timeRange, params.reporterName, params.gitAuthorEmail)
   )));
@@ -268,11 +273,11 @@ export async function generateReport(params: GenerateReportParams, signal?: Abor
   const allCommitsCount = collectedRepoData.reduce((total, item) => total + item.totalCommits, 0);
   const rawInput = {
     gitLogs: repoDataList
-      .map((item, index) => `## ${repos[index]?.name ?? `项目${index + 1}`}\n${item.gitLogs || '该时间段无记录'}`)
+      .map((item, index) => `## ${sourceNames[index]}\n${item.gitLogs || '该时间段无记录'}`)
       .join('\n\n'),
     files: [...new Set(repoDataList.flatMap((item) => item.files.split('\n').filter(Boolean)))].join('\n'),
     diff: repoDataList
-      .map((item, index) => `## ${repos[index]?.name ?? `项目${index + 1}`}\n${item.diff || '该时间段无代码变更摘要'}`)
+      .map((item, index) => `## ${sourceNames[index]}\n${item.diff || '该时间段无代码变更摘要'}`)
       .join('\n\n')
       .slice(0, 12000),
     ...(params.manualWorkContent?.trim() ? { manualWorkContent: params.manualWorkContent.trim() } : {}),

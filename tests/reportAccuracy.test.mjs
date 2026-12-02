@@ -46,7 +46,8 @@ function createGenerator(overrides = {}, hasCommits = true, params = {}) {
   const saved = [];
   const imports = {
     'node:path': { basename },
-    './config.js': { loadConfig: async () => ({}) },
+    './config.js': { loadConfig: async () => ({ repoDisplayNames: {} }) },
+    '../../src/shared/repositoryName.js': { getRepoDisplayName: (repo, names) => names[repo.path] || repo.name },
     './aiClient.js': {
       resolveAiConfig: () => ({ aiApiKey: 'test' }),
       callAiReport: async () => fallback([commit]),
@@ -81,6 +82,14 @@ test('empty generation keeps scan diagnostics outside user work sections', async
   assert.doesNotMatch(result.report, /已完成.*扫描|推进当前模块/);
   assert.match(result.report, /AI提示：所选时间段未采集到代码提交记录/);
   assert.equal(saved.length, 1);
+});
+
+test('combined AI evidence identifies frontend and backend by display and directory name', async () => {
+  const { generate } = createGenerator({
+    './config.js': { loadConfig: async () => ({ repoDisplayNames: { '/a': '前端', '/b': '后端' } }) },
+  }, true, { repoPaths: ['/a', '/b'] });
+  const { rawInput } = await generate();
+  for (const evidence of [rawInput.gitLogs, rawInput.diff]) assert.match(evidence, /## 前端（a）[\s\S]+## 后端（b）/);
 });
 
 for (const stage of ['collection', 'report', 'extraction']) {

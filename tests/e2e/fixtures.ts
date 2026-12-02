@@ -50,7 +50,7 @@ export const test = base.extend({
         workspaceDir: '/workspace', workspaceDirs: ['/workspace'], selectedRepoPaths: repos.map((repo) => repo.path),
         ignoredRepoPaths: [], pinnedRepoPaths: [], repoDisplayNames: {}, reporterName: '测试用户', gitAuthorEmail: '',
         aiBaseUrl: '', aiApiKey: '', aiModel: '', aiBaseUrlOptions: [], aiModelOptions: [],
-        aiProfiles: [{ ...ai, enabled: false }], activeAiProfileId: ai.id,
+        aiProfiles: [{ ...ai, enabled: params.has('aiReady'), apiKey: params.has('aiReady') ? 'test-key' : '' }], activeAiProfileId: ai.id,
         feishuForm: { ...feishu, endpoint: 'https://example.invalid', shareToken: 'test', projectFieldId: 'project', projectOptionId: 'target', projectName: '测试项目' },
         autoSync: { ...autoSync, enabled: false, tasks: params.has('autoSyncTask') ? [{ ...task, id: 'saved-task', name: '已有任务', repoPaths: ['/workspace/a'] }] : [] },
       };
