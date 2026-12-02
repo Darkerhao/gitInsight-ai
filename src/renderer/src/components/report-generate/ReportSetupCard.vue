@@ -4,6 +4,7 @@ import { CheckCircle2, FileText, FolderGit2, ListChecks, Pencil, Pin, Plus, Sear
 import StatusBadge from '@/components/common/StatusBadge.vue';
 import { useCardTilt } from '@/composables/useCardTilt';
 import type { RepoInfo, ReportPromptStyle } from '@shared/types';
+import type { PromptTemplate } from '@/composables/useReportPrompts';
 import {
   getRepoDisplayName as resolveRepoDisplayName,
   matchesRepoKeyword,
@@ -40,7 +41,8 @@ const props = defineProps<{
   repoDisplayNames: Record<string, string>;
   aiProfileOptions: AiProfileOption[];
   promptStyle: ReportPromptStyle;
-  customPrompt: string;
+  templates: PromptTemplate[];
+  selectedTemplateId: string;
   generating: boolean;
   dateShortcut: DateShortcut;
   isRepoSelected: (path: string) => boolean;
@@ -51,7 +53,8 @@ const emit = defineEmits<{
   (e: 'choose-workspace'): void;
   (e: 'select-ai-profile', value: string): void;
   (e: 'select-prompt-style', value: ReportPromptStyle): void;
-  (e: 'update:custom-prompt', value: string): void;
+  (e: 'select-template', value: string): void;
+  (e: 'manage-templates'): void;
   (e: 'report-date-change', value: string): void;
   (e: 'start-date-time-change', value: string): void;
   (e: 'end-date-time-change', value: string): void;
@@ -90,7 +93,7 @@ const promptStyleHints: Record<ReportPromptStyle, string> = {
   concise: '提炼核心事项，减少篇幅，适合快速汇报',
   standard: '兼顾信息量与可读性，适合常规研发日报',
   detailed: '展开具体动作与实际结果，适合完整复盘',
-  custom: '按照下方提示词生成日报，可直接修改标准均衡模板',
+  custom: '选择提示词模板，按当前项目所需的格式生成',
 };
 
 function handleReportDateChange(value: string | null) {
@@ -245,17 +248,14 @@ function handleEndDateTimeChange(value: string | null) {
       </div>
 
       <div v-if="promptStyle === 'custom'" class="field custom-prompt-field">
-        <label for="daily-custom-prompt">自定义日报提示词</label>
-        <el-input
-          id="daily-custom-prompt"
-          :model-value="customPrompt"
-          type="textarea"
-          :rows="12"
-          :disabled="generating"
-          placeholder="请填写日报生成要求"
-          @update:model-value="emit('update:custom-prompt', $event)"
-        />
-        <small class="field-hint">已预填标准均衡提示词，可直接修改；修改自动保存在本机。提交记录、代码变更和补充工作会自动提供，无需填写。</small>
+        <div class="panel-head">
+          <label for="daily-prompt-template">提示词模板</label>
+          <el-button link type="primary" :disabled="generating" @click="emit('manage-templates')">管理模板</el-button>
+        </div>
+        <el-select id="daily-prompt-template" :model-value="selectedTemplateId" filterable :disabled="generating" @change="emit('select-template', $event)">
+          <el-option v-for="item in templates" :key="item.id" :value="item.id" :label="item.name" />
+        </el-select>
+        <small v-if="selectedTemplateId === 'full-stack'" class="field-hint">选择前后端仓库后，点击「合并生成一篇」即可生成分段日报。</small>
       </div>
 
       <div class="field">

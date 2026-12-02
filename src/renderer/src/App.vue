@@ -71,6 +71,7 @@ const viewMap: Record<NavKey, Component> = {
   material: lazyView(() => import('@/views/MaterialReportsView.vue')),
   config: reportConfigView,
   generate: lazyView(() => import('@/views/ReportGenerateView.vue')),
+  prompts: lazyView(() => import('@/views/PromptTemplatesView.vue')),
   weekly: lazyView(() => import('@/views/WeeklyReportsView.vue')),
   summary: lazyView(() => import('@/views/WeeklySummaryView.vue')),
   reflection: lazyView(() => import('@/views/WeeklyReflectionView.vue')),

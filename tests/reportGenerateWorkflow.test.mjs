@@ -74,9 +74,11 @@ function createPage(t, api, count = 2, confirm = async () => {}, storage = new M
       resolveReportTimeRange: (range, label) => ({ ...range, label }),
     },
   };
-  const module = evaluate(script, (name) => imports[name] ?? {}, { api, localStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) } });
+  const browser = { api, localStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) } };
+  const prompts = evaluate(readFileSync(resolve(root, 'src/renderer/src/composables/useReportPrompts.ts'), 'utf8'), name => imports[name], browser);
+  const module = evaluate(script, (name) => name === '@/composables/useReportPrompts' ? prompts : imports[name] ?? {}, browser);
   const page = scope.run(() => module.default.setup({}, { expose() {}, emit() {} }));
-  return { page, assistant, messages, refreshes: () => refreshes };
+  return { page, assistant, messages, prompts, refreshes: () => refreshes };
 }
 const result = (text) => ({ report: text, commits: [], generatedAt: new Date().toISOString(), repos: [], rawInput: {} });
 const tick = () => new Promise((resolve) => setImmediate(resolve));
@@ -238,21 +240,19 @@ test('cancelling combined regeneration preserves the prior report and source ide
 });
 
 
-test('custom prompt is prefilled, retained across style changes and reloads, and sent for combined generation', async (t) => {
+test('named templates are retained across style changes and reloads and sent for combined generation', async (t) => {
   const storage = new Map();
   const payloads = [];
   const api = { generateReport: async (payload) => { payloads.push(payload); return result('custom'); } };
-  const { page } = createPage(t, api, 2, undefined, storage);
+  const { page, prompts } = createPage(t, api, 2, undefined, storage);
   assert.match(page.customReportPrompt.value, /本次日报风格：标准均衡/);
   assert.match(page.customReportPrompt.value, /输出格式：/);
-  page.reportPromptStyle.value = 'custom';
-  page.customReportPrompt.value = '只写工作内容，不加标签';
-  await vue.nextTick();
-  page.reportPromptStyle.value = 'standard';
-  await vue.nextTick();
-  assert.equal(page.customReportPrompt.value, '只写工作内容，不加标签');
-  page.reportPromptStyle.value = 'custom';
-  await vue.nextTick();
+  const library = prompts.useReportPrompts();
+  const id = library.saveTemplate(undefined, '工作简报', '只写工作内容，不加标签');
+  library.selectTemplate(id);
+  library.reportPromptStyle.value = 'standard';
+  assert.equal(library.selectedTemplate.value.prompt, '只写工作内容，不加标签');
+  library.reportPromptStyle.value = 'custom';
   const restored = createPage(t, api, 2, undefined, storage);
   assert.equal(restored.page.reportPromptStyle.value, 'custom');
   assert.equal(restored.page.customReportPrompt.value, '只写工作内容，不加标签');

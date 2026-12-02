@@ -41,6 +41,7 @@ const navGroups: NavGroup[] = [
       { key: 'weekly', label: '批量补日报', icon: CalendarDays, enabled: true },
       { key: 'summary', label: '汇总本周工作', icon: ClipboardList, enabled: true },
       { key: 'reflection', label: '复盘项目问题', icon: Lightbulb, enabled: true },
+      { key: 'prompts', label: '自定义提示词', icon: BookOpen, enabled: true },
       { key: 'config', label: '日报配置', icon: FileCog, enabled: true },
       { key: 'history', label: '历史日志', icon: History, enabled: true },
     ],
